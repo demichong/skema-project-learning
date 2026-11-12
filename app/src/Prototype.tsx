@@ -404,6 +404,7 @@ function Footer({ step, inline = false }: { step: Step; inline?: boolean }) {
     keyboard = useKeyboard(),
     {
       answers: a,
+      web,
       update,
       setError,
       setResendAt,
@@ -417,7 +418,7 @@ function Footer({ step, inline = false }: { step: Step; inline?: boolean }) {
   const advance = (patch: Partial<Answers> = {}) => {
     keyboard.hide();
     setError("");
-    const next = nextStep(step, { ...a, ...patch });
+    const next = step === "welcome" && a.dedicatedSetup ? "account" : nextStep(step, { ...a, ...patch });
     update(patch);
     if (
       editingReview &&
@@ -434,6 +435,7 @@ function Footer({ step, inline = false }: { step: Step; inline?: boolean }) {
     if (next) flow.push(screens[next]);
   };
   const submit = () => {
+    if (step === "welcome" && !a.dedicatedSetup) { window.location.assign(`/?setup=learner&view=${web ? "web" : "mobile"}`); return; }
     if (!validStep(step, a)) {
       if (step === "teacher-subjects") {
         keyboard.hide();
@@ -488,11 +490,11 @@ function Footer({ step, inline = false }: { step: Step; inline?: boolean }) {
     widget: "Not now",
     "teacher-review": "Finish verification later",
     "identity-intro": "Finish verification later",
-    "teacher-lessons": "Set duration and price later",
+    "teacher-lessons": "Set all lesson details later",
     "persona-link": "Use a document instead",
   };
   const label: Partial<Record<Step, string>> = {
-    welcome: "Get started",
+    welcome: a.dedicatedSetup ? (a.role === "teacher" ? "Create teacher profile" : "Find a teacher") : "Learn with Mimo",
     "google-connect": "Continue with sample account",
     email: "Continue",
     guardian: "Continue",
@@ -579,7 +581,7 @@ function Footer({ step, inline = false }: { step: Step; inline?: boolean }) {
               return;
             }
             if (step === "teacher-lessons") {
-              advance({ duration: "", rate: "", freeConfirmed: false });
+              advance({ format: "", city: "", meetingFormatDeferred: true, duration: "", durationDeferred: true, rate: "", priceDeferred: true, freeConfirmed: false });
               return;
             }
             if (step === "teacher-review") {
@@ -620,11 +622,10 @@ function Footer({ step, inline = false }: { step: Step; inline?: boolean }) {
           {optional[step]}
         </button>
       )}
-      {step === "welcome" && (
-        <button className="secondary" onClick={() => flow.push(screens.role)}>
-          I already have an account
-        </button>
-      )}
+      {step === "welcome" && <>
+        {!a.dedicatedSetup && <a className="secondary setup-entry-link" href={`/?setup=teacher&view=${web ? "web" : "mobile"}`}>Teach with Mimo</a>}
+        <button className="text-button" onClick={() => a.dedicatedSetup ? flow.push(screens.account) : window.location.assign(`/?setup=learner&view=${web ? "web" : "mobile"}`)}>I already have an account</button>
+      </>}
     </div>
   );
 }
@@ -721,12 +722,14 @@ function Screen({ step }: { step: Step }) {
           <div className="welcome">
             <Mascot />
             <h1>mimo</h1>
-            <p>A language. A real connection.</p>
+            <p>{a.dedicatedSetup ? a.role === "teacher" ? "Your lessons. Real connections." : "A teacher who fits. A real conversation." : "A language. A real connection."}</p>
+            {a.dedicatedSetup && <p className="setup-entry-description">{a.role === "teacher" ? "Create lessons you can edit and reuse. Connect with students through in-person or online meetups." : "Find a teacher who understands your goals. Practice the conversations that matter to you."}</p>}
+            {a.dedicatedSetup && <a className="inline-link" href={`/?setup=${a.role === "teacher" ? "learner" : "teacher"}&view=${web ? "web" : "mobile"}`}>{a.role === "teacher" ? "Looking for a teacher?" : "Want to teach with Mimo?"}</a>}
           </div>
         ) : step === "account" ? (
           <div className="account-intro">
             <Mascot />
-            <h1>Create your account</h1>
+            <h1>{a.dedicatedSetup ? `Create your ${a.role === "teacher" ? "teacher" : "student"} account` : "Create your account"}</h1>
             <p>Use email or try the Google preview.</p>
           </div>
         ) : (
@@ -813,7 +816,7 @@ function Screen({ step }: { step: Step }) {
               </p>
             )}
             <Field
-              label="Your approach, in a sentence"
+              label="Your teaching approach"
               multiline
               maxLength={300}
               placeholder="Practical conversation, at your pace."
@@ -825,8 +828,9 @@ function Screen({ step }: { step: Step }) {
                 Add a short description of at least 5 characters.
               </p>
             )}
-            <Field label="Language teaching experience" multiline maxLength={2000} value={a.teachingExperience || ""} onChange={event => update({ teachingExperience: event.target.value })} />
-            <p className="step-description">Describe your teaching background, the learners you’ve worked with, and your approach.</p>
+            <p className="step-description">How do you teach and adapt lessons to your learners?</p>
+            <Field label="Language teaching experience (optional)" multiline maxLength={2000} value={a.teachingExperience || ""} onChange={event => update({ teachingExperience: event.target.value })} />
+            <p className="step-description">Tell learners about your teaching or tutoring background and who you’ve helped.</p>
             <details className="setup-optional">
               <summary>Add a photo or video (optional)</summary>
               <Upload kind="photo" />
@@ -856,7 +860,7 @@ function Screen({ step }: { step: Step }) {
                   />
                 ))}
               </div>
-              <Choice label="Decide later" check selected={!!a.meetingFormatDeferred} onClick={() => update({ format: "", city: "", meetingFormatDeferred: true })} />
+              <button className="inline-link setup-defer" aria-pressed={!!a.meetingFormatDeferred} onClick={() => update({ format: "", city: "", meetingFormatDeferred: !a.meetingFormatDeferred })}>{a.meetingFormatDeferred && <CheckIcon />}Set format later</button>
             </fieldset>
             {a.format && a.format !== "Online" && (
               <LocationField label="City or neighbourhood (optional)" mobile={!web} value={a.city} onChange={(city) => update({ city })} allowLocation={a.role === "teacher"} />
@@ -869,15 +873,16 @@ function Screen({ step }: { step: Step }) {
                     key={duration}
                     label={duration}
                     selected={a.duration === duration}
-                    onClick={() => update({ duration })}
+                    onClick={() => update({ duration, durationDeferred: false })}
                   />
                 ))}
               </div>
               <button
-                className="inline-link"
-                onClick={() => update({ duration: "" })}
+                className="inline-link setup-defer"
+                aria-pressed={!!a.durationDeferred}
+                onClick={() => update({ duration: "", durationDeferred: !a.durationDeferred })}
               >
-                Set duration later
+                {a.durationDeferred && <CheckIcon />}Set duration later
               </button>
             </fieldset>
             <Field
@@ -890,9 +895,10 @@ function Screen({ step }: { step: Step }) {
               value={a.rate}
               placeholder="30"
               onChange={(e) =>
-                update({ rate: e.target.value, freeConfirmed: false })
+                update({ rate: e.target.value, freeConfirmed: false, priceDeferred: false })
               }
             />
+            <button className="inline-link setup-defer" aria-pressed={!!a.priceDeferred} onClick={() => update({ rate: "", freeConfirmed: false, priceDeferred: !a.priceDeferred })}>{a.priceDeferred && <CheckIcon />}Set price later</button>
             {a.rate &&
               !(
                 Number.isFinite(Number(a.rate)) &&
@@ -911,7 +917,7 @@ function Screen({ step }: { step: Step }) {
             )}
             <Note>
               Leave duration and price blank to decide later. Enter 0 to offer
-              free lessons. Set both before publishing a lesson.
+              free lessons. Set your teaching format, duration and price before assigning a lesson.
             </Note>
           </div>
         )}
@@ -1597,7 +1603,7 @@ function Screen({ step }: { step: Step }) {
         {step === "approach" && (
           <>
             <Field
-              label="Your approach, in a sentence"
+              label="Your teaching approach"
               multiline
               maxLength={300}
               placeholder="Practical conversation, at your pace."
@@ -2013,7 +2019,7 @@ const screens = Object.fromEntries(
   ]),
 ) as unknown as Record<Step, FlowScreen>;
 export default function Prototype() {
-  const [answers, setAnswers] = useState<Answers>(initialAnswers),
+  const [answers, setAnswers] = useState<Answers>(() => { const role=new URLSearchParams(window.location.search).get("setup"); return {...initialAnswers, ...(role === "teacher" || role === "learner" ? {role, dedicatedSetup:true} : {})}; }),
     [resource, setResource] = useState<Media>(null),
     [photo, setPhoto] = useState<Media>(null);
   const [editingReview, setEditingReview] = useState(false);
@@ -2039,7 +2045,7 @@ export default function Prototype() {
   );
   const reset = () => {
     keyboard.hide();
-    setAnswers({ ...initialAnswers });
+    setAnswers({ ...initialAnswers, ...(answers.dedicatedSetup ? { role: answers.role, dedicatedSetup: true } : {}) });
     setResource(null);
     setPhoto(null);
     setError("");

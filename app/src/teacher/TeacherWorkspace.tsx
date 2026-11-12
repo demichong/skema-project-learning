@@ -142,7 +142,7 @@ function Notice() {
     <div
       className="tw-notice"
       role="status"
-      style={mobile ? { bottom: bottomInset + 78 } : undefined}
+      style={mobile ? { bottom: bottomInset + (document.querySelector(".ce-editor") ? 156 : 78) } : undefined}
     >
       <span>{notice}</span>
       <button aria-label="Dismiss notification" onClick={() => setNotice("")}>

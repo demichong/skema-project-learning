@@ -3,6 +3,9 @@ export type Role = "" | "learner" | "teacher";
 export type LearningFormat = "Online" | "In person";
 export type Answers = {
   role: Role;
+  dedicatedSetup?: boolean;
+  durationDeferred?: boolean;
+  priceDeferred?: boolean;
   accountMethod: "email" | "google";
   email: string;
   age: string;
@@ -259,7 +262,7 @@ export function routeFor(a: Answers): Step[] {
     a.accountMethod === "google" ? ["google-connect"] : [];
   const codeSteps: Step[] = a.accountMethod === "google" ? [] : ["verify"];
   return [
-    ...sharedSteps,
+    ...sharedSteps.filter(step => !a.dedicatedSetup || step !== "role"),
     ...accountSteps,
     ...ageSteps,
     ...codeSteps,

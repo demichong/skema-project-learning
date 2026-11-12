@@ -1,4 +1,5 @@
 export type LessonSettings = {
+  format?: string;
   duration: string;
   rate: string;
   freeConfirmed: boolean;
@@ -38,8 +39,9 @@ export function lessonPublicationIssues(
   value: LessonSettings,
   forStudent: boolean,
 ): string[] {
-  if (!forStudent || lessonSettingsReady(value)) return [];
+  if (!forStudent) return [];
   const issues: string[] = [];
+  if (value.format !== undefined && !["Online", "In person", "Either"].includes(value.format)) issues.push("Set your teaching format in Edit teaching profile.");
   if (!lessonDurations.includes(value.duration))
     issues.push("Set your lesson duration in Edit teaching profile.");
   if (!value.rate.trim())

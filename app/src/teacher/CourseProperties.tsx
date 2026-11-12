@@ -32,6 +32,7 @@ export function BlockProperties({
 }) {
   const Field = inline ? InlineField : TextField;
   const MediaDetails = inline ? "details" : "div";
+  const Settings = inline ? "details" : "div";
   const edit = (patch: Partial<CourseBlock>) => change({ ...b, ...patch });
   const vocabulary = [
     "Flashcards",
@@ -40,8 +41,9 @@ export function BlockProperties({
   ].includes(b.format);
   return (
     <>
-      {!inline && (
-        <>
+      <Settings className="ce-block-settings">
+        {inline && <summary>Block settings</summary>}
+        <div className="ce-block-settings-fields">
           <Select
             label="Block purpose"
             value={b.purpose}
@@ -59,8 +61,8 @@ export function BlockProperties({
             ]}
             onChange={(v) => edit({ format: v as Format })}
           />
-        </>
-      )}
+        </div>
+      </Settings>
       <Field
         {...(inline ? { className: "ce-inline-block-title", multiline: true } : {})}
         label="Block title"

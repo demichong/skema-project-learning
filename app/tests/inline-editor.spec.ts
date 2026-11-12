@@ -25,7 +25,7 @@ test("canvas edits, grouped undo, preview and saved/applied versions stay consis
   await expect(title).toHaveValue("At the bakery today");
 
   await canvas.getByLabel("Lesson learning goal", { exact: true }).fill("Order bread and ask a follow-up question.");
-  await canvas.getByLabel("Language", { exact: true }).selectOption("French");
+  await canvas.getByLabel("Language", { exact: true }).fill("French");
   await canvas.getByLabel("Level", { exact: true }).selectOption("A1");
   await expect(canvas.getByLabel("Language", { exact: true })).toBeVisible();
   const firstModule = canvas.locator(".ce-module").nth(0);
@@ -72,7 +72,8 @@ test("editing other modules and adding a quiz keeps all content and answer keys 
   const modules = canvas.locator(".ce-module");
   const pairs = modules.nth(1).locator(".ce-canvas-block").nth(1);
   await pairs.getByLabel("Matching answer 1", { exact: true }).fill("one coffee");
-  await expect(page.locator(".ce-properties").getByLabel("Matching answer 1", { exact: true })).toHaveValue("one coffee");
+  await expect(page.locator(".ce-properties")).toHaveCount(0);
+  await expect(pairs.getByLabel("Matching answer 1", { exact: true })).toHaveValue("one coffee");
   const sentence = modules.nth(2).locator(".ce-canvas-block").nth(1);
   await sentence.getByLabel("Sentence part 3", { exact: true }).fill("un thé");
   await expect(sentence.getByLabel("Correct answer", { exact: true })).toHaveValue("Je voudrais un thé");

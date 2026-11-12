@@ -273,7 +273,7 @@ export function blockIssues(b: CourseBlock): string[] {
   )
     issues.push("Add at least two complete, distinct pairs or sorting items.");
   if (
-    autoAssessed(b) &&
+    autoAssessed(b) && b.format !== "Quiz" &&
     ![
       "Flashcards",
       "Vocabulary recall",
@@ -290,7 +290,7 @@ export function blockIssues(b: CourseBlock): string[] {
       new Set(b.choices.map(normalizeAnswer)).size !== b.choices.length ||
       !b.choices.includes(b.answer))
   )
-    issues.push("Add distinct quiz options and select the correct one.");
+    issues.push(!b.answer.trim() ? "Choose the correct quiz answer." : "Add distinct quiz options and select the correct one.");
   if (
     b.format === "Sentence construction" &&
     b.purpose === "Practice" &&

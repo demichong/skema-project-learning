@@ -110,6 +110,7 @@ export function useWorkspaceState(a?: Answers) {
     return true;
   };
   return {
+    isNewTeacher: !!a,
     templates,
     setTemplates,
     editorHistories,

@@ -149,7 +149,7 @@ export default function WebOnboarding({
           </div>
           <a
             className="web-setup-brand"
-            href="/?view=web"
+            href={`/?view=web${answers.dedicatedSetup ? `&setup=${answers.role}` : ""}`}
             aria-label="Mimo web onboarding"
           >
             <span>mimo</span>
@@ -178,7 +178,7 @@ export default function WebOnboarding({
         <p className="web-setup-preview">
           Local preview · Your answers stay in this session.
         </p>
-        <a className="web-mobile-link" href="/?view=mobile">
+        <a className="web-mobile-link" href={`/?view=mobile${answers.dedicatedSetup ? `&setup=${answers.role}` : ""}`}>
           Try the mobile preview <Icon name="arrow" size={14} />
         </a>
       </div>

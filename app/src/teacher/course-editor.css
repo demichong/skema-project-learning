@@ -1502,3 +1502,23 @@
 .ce-use-lesson [data-use-errors]:focus { outline: 2px solid #5235e9; outline-offset: 3px; }
 .ce-sheet .ce-use-lesson .ce-actions { flex-direction: column; align-items: stretch; }
 .ce-use-lesson .ce-prototype-notice { margin: 0; }
+
+/* Canvas-first editing: all content and block settings share one editing surface. */
+@media (min-width: 901px) { .ce-editor .ce-layout { grid-template-columns: 252px minmax(0, 1fr); } }
+.ce-inline-block-content > .tw-field { max-width: 420px; }
+.ce-dialog { overflow:hidden; }
+.ce-dialog-footer { flex:none; padding:14px 20px; background:white; border-top:1px solid var(--tw-line); }
+.ce-dialog-footer .ce-actions { justify-content:flex-end; }
+.ce-sheet .ce-dialog-footer { position:sticky; bottom:0; z-index:3; margin:16px -20px -20px; }
+.ce-sheet .ce-dialog-footer .ce-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; }
+.ce-info strong { display:block; margin-bottom:8px; }
+.ce-info p + p { margin-top:8px; }
+.ce-dialog-content { scroll-padding:20px; }
+@media (max-width:600px) { .ce-dialog-footer .ce-actions { flex-wrap:wrap; } .ce-dialog-footer .tw-button { flex:1; } }
+
+.ce-block-settings { margin-bottom:12px; }
+.ce-block-settings summary { width:fit-content; margin-left:auto; color:var(--tw-muted); font-size:12px; cursor:pointer; padding:5px 0; }
+.ce-block-settings-fields { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:10px 0; }
+.ce-block-settings-fields .tw-field { min-width:0; }
+.ce-block-settings-fields .tw-field > span { font-size:12px; }
+@media(max-width:450px) { .ce-block-settings-fields { grid-template-columns:1fr; } }

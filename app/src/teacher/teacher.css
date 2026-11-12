@@ -2165,3 +2165,7 @@ body:has(.teacher-web) {
 .device-screen:has(.teacher-mobile) {
   overflow: clip;
 }
+
+/* Feedback must never cover the editor action bar or phone navigation. */
+.teacher-web:has(.ce-editor) .tw-notice { bottom:90px; max-width:min(560px,calc(100vw - 48px)); }
+.teacher-mobile:has(.ce-editor) .tw-notice { bottom:calc(156px + var(--mobile-safe-area-height, 0px)); }

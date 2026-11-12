@@ -3,21 +3,20 @@ import { test, expect } from "@playwright/test";
 for (const mobile of [false, true]) {
   test(`${mobile ? "phone" : "desktop"} teacher setup supports independent language levels, experience and visible deferral`, async ({ page }) => {
     test.setTimeout(90_000);
-    await page.goto(`/?view=${mobile ? "mobile" : "web"}`);
+    await page.goto(`/?setup=teacher&view=${mobile ? "mobile" : "web"}`);
     const current = () => mobile ? page.getByTestId("flow-current") : page.getByTestId("web-onboarding-current");
     const action = (name: string) => (mobile ? page.getByTestId("flow-fixed-footer") : current()).getByRole("button", { name, exact: true });
     await expect(action("I already have an account")).toBeVisible();
-    await action("Get started").click();
-    await current().getByRole("button", { name: /I want to teach/ }).click();
-    await expect(current().getByRole("heading", { name: "Your lessons. Real connections.", exact: true })).toBeVisible();
+
+    await expect(current()).toContainText("Your lessons. Real connections.");
     await expect(current()).toContainText("Create lessons you can edit and reuse.");
     await expect(current()).toContainText("in-person or online meetups");
-    await action("Continue").click();
+    await action("Create teacher profile").click();
     await current().getByRole("button", { name: "Continue with Google", exact: true }).click();
     await action("Continue with sample account").click();
     await current().getByRole("textbox", { name: "Display name", exact: true }).fill("Nina");
-    await current().getByRole("textbox", { name: "Your approach, in a sentence", exact: true }).fill("Practical conversations and thoughtful feedback.");
-    await current().getByRole("textbox", { name: "Language teaching experience", exact: true }).fill("I have taught adult language learners for three years.");
+    await current().getByRole("textbox", { name: "Your teaching approach", exact: true }).fill("Practical conversations and thoughtful feedback.");
+    await current().getByRole("textbox", { name: "Language teaching experience (optional)", exact: true }).fill("I have taught adult language learners for three years.");
     await action("Continue").click();
     const search = () => current().getByRole("combobox", { name: "Languages you teach", exact: true });
     await search().fill("French"); await current().getByRole("option", { name: "French", exact: true }).click();
@@ -36,7 +35,7 @@ for (const mobile of [false, true]) {
     await expect(current().getByRole("button", { name: "English C1", exact: true })).toHaveAttribute("aria-pressed", "false");
     await current().getByRole("button", { name: "English C1", exact: true }).click();
     await action("Continue").click();
-    const defer = () => current().getByRole("button", { name: "Decide later", exact: true });
+    const defer = () => current().getByRole("button", { name: "Set format later", exact: true });
     await defer().click(); await expect(defer()).toHaveAttribute("aria-pressed", "true");
     await current().getByRole("button", { name: "Online", exact: true }).click(); await expect(defer()).toHaveAttribute("aria-pressed", "false");
     await defer().click();
@@ -47,7 +46,7 @@ for (const mobile of [false, true]) {
     await expect(current()).toHaveCount(1);
     await expect(current().locator('[data-step="teacher-lessons"]')).toBeVisible();
     await expect(defer()).toHaveAttribute("aria-pressed", "true");
-    await action("Set duration and price later").click();
+    await action("Set all lesson details later").click();
     await action("Continue to identity check").click();
     const info = current().locator(".verification-info");
     await expect(info).toContainText("Verify before accepting bookings");
@@ -58,12 +57,12 @@ for (const mobile of [false, true]) {
     await page.getByRole("button", { name: "Profile", exact: true }).click();
     await expect(workspace()).toContainText("I have taught adult language learners for three years.");
     await workspace().getByRole("button", { name: "Edit teaching profile", exact: true }).click();
-    await workspace().getByRole("textbox", { name: "Language teaching experience", exact: true }).fill("Updated teaching background.");
+    await workspace().getByRole("textbox", { name: "Language teaching experience (optional)", exact: true }).fill("Updated teaching background.");
     await workspace().getByRole("button", { name: "Review teaching profile", exact: true }).click();
     await workspace().getByRole("button", { name: "Save changes", exact: true }).click();
     await expect(workspace()).toContainText("Updated teaching background.");
     await workspace().getByRole("button", { name: "Edit teaching profile", exact: true }).click();
-    await workspace().getByRole("textbox", { name: "Language teaching experience", exact: true }).fill("");
+    await workspace().getByRole("textbox", { name: "Language teaching experience (optional)", exact: true }).fill("");
     await workspace().getByRole("button", { name: "Review teaching profile", exact: true }).click();
     await workspace().getByRole("button", { name: "Save changes", exact: true }).click();
     await expect(workspace().getByRole("heading", { name: "Language teaching experience", exact: true })).toHaveCount(0);

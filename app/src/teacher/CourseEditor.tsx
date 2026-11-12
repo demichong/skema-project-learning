@@ -29,9 +29,11 @@ import {
 import { lessonPublicationIssues, lessonPriceLabel } from "../lesson-settings";
 import { students, type Lesson } from "./model";
 import { StudentBlock } from "./CourseContent";
-import { BlockProperties, CourseProperties } from "./CourseProperties";
+import { BlockProperties } from "./CourseProperties";
 import { InlineField } from "./InlineField";
+import LanguageField from "../LanguageField";
 import {
+  blockIssues,
   cloneCourse,
   courseIssues,
   coursePatch,
@@ -95,6 +97,7 @@ function EditorDialog({
   busy = false,
   description,
   restoreFocus,
+  footer,
 }: {
   title: string;
   children: ReactNode;
@@ -103,8 +106,12 @@ function EditorDialog({
   busy?: boolean;
   description?: string;
   restoreFocus?: () => void;
+  footer?: ReactNode;
 }) {
   const { mobile } = useWorkspace();
+  const origin = useRef(document.activeElement as HTMLElement | null);
+  const restore = () => (restoreFocus ? restoreFocus() : origin.current?.isConnected && origin.current.focus());
+  useEffect(() => { if (!mobile) return; const dialog=document.querySelector(".ce-sheet")?.closest('[role="dialog"]'); dialog?.setAttribute("aria-modal", "true"); return () => { requestAnimationFrame(restore); }; }, []);
   if (mobile)
     return (
       <BottomSheet
@@ -122,6 +129,7 @@ function EditorDialog({
               Close {title.toLowerCase()}
             </Button>}
             {children}
+            {footer && <div className="ce-dialog-footer">{footer}</div>}
           </div>
         </div>
       </BottomSheet>
@@ -136,10 +144,11 @@ function EditorDialog({
       <Dialog.Portal>
         <Dialog.Overlay className="ce-overlay" />
         <Dialog.Content
+          aria-modal="true"
           {...(!description ? { "aria-describedby": undefined } : {})}
           onEscapeKeyDown={event => { if (busy) event.preventDefault(); }}
           onPointerDownOutside={event => { if (busy) event.preventDefault(); }}
-          onCloseAutoFocus={event => { if (restoreFocus) { event.preventDefault(); restoreFocus(); } }}
+          onCloseAutoFocus={event => { event.preventDefault(); restore(); }}
           className={`teacher-workspace ce-dialog ${wide ? "ce-wide" : ""}`}
         >
           <div className="ce-dialog-heading">
@@ -150,6 +159,7 @@ function EditorDialog({
           </div>
           {description && <Dialog.Description className="ce-dialog-description">{description}</Dialog.Description>}
           <div className="ce-dialog-content">{children}</div>
+          {footer && <div className="ce-dialog-footer">{footer}</div>}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -287,7 +297,6 @@ function Editor({ lesson, navigate }: { lesson: Lesson; navigate: Navigate }) {
     [blockId, setBlockId] = useState<string | undefined>(
       c.modules[0]?.blocks[0]?.id,
     ),
-    [tab, setTab] = useState("Lesson"),
     [library, setLibrary] = useState("Modules"),
     [mobilePanel, setMobilePanel] = useState("Canvas"),
     [modal, setModal] = useState<
@@ -304,6 +313,7 @@ function Editor({ lesson, navigate }: { lesson: Lesson; navigate: Navigate }) {
   const useHelpId = useId();
   const [useErrors, setUseErrors] = useState<UseErrors>({ content: [] }), [busy, setBusy] = useState(false);
   const processing = useRef(false), useTrigger = useRef<HTMLButtonElement>(null), useDialog = useRef<HTMLDivElement>(null);
+  const recoveryFocus = useRef<HTMLElement | null>(null);
   const closeUse = () => { if (processing.current) return; setModal(null); requestAnimationFrame(() => useTrigger.current?.focus()); };
   useEffect(() => {
     if (modal !== "apply") return;
@@ -321,9 +331,7 @@ function Editor({ lesson, navigate }: { lesson: Lesson; navigate: Navigate }) {
     applied =
       !!lesson.publishedEditor &&
       JSON.stringify(lesson.publishedEditor.content) === JSON.stringify(c);
-  const status = applied
-    ? "Assigned version"
-    : changed
+  const status = changed
       ? "Draft · Edited"
       : lesson.savedAt
         ? "Draft · Saved"
@@ -413,15 +421,13 @@ function Editor({ lesson, navigate }: { lesson: Lesson; navigate: Navigate }) {
   const selectModule = (m: CourseModule) => {
     setModuleId(m.id);
     setBlockId(undefined);
-    setTab("Module");
     setMoveMenu(null);
   };
   const selectBlock = (m: CourseModule, b: CourseBlock, properties = false) => {
     setModuleId(m.id);
     setBlockId(b.id);
-    setTab("Block");
     setMoveMenu(null);
-    if (properties) setMobilePanel("Properties");
+    if (properties) setMobilePanel("Canvas");
   };
   const addBlock = (format: Format, usePurpose = purpose) => {
     if (!selectedModule) {
@@ -444,7 +450,6 @@ function Editor({ lesson, navigate }: { lesson: Lesson; navigate: Navigate }) {
       blocks: [...selectedModule.blocks, block],
     });
     setBlockId(block.id);
-    setTab("Block");
     setMobilePanel("Canvas");
     setModal(null);
     setNotice(`${format} block added. Type directly in the canvas.`);
@@ -454,27 +459,16 @@ function Editor({ lesson, navigate }: { lesson: Lesson; navigate: Navigate }) {
     commit({ ...c, modules: [...c.modules, m] });
     setModuleId(m.id);
     setBlockId(undefined);
-    setTab("Module");
     setMobilePanel("Canvas");
     setModal(null);
   };
-  const deleteModule = () => {
-    if (!selectedModule) return;
-    commit({
-      ...c,
-      modules: c.modules.filter((m) => m.id !== selectedModule.id),
-    });
-    setBlockId(undefined);
-    setNotice("Module deleted. Use Undo to restore it.");
-  };
-  const deleteBlock = () => {
-    if (!selectedModule || !selectedBlock) return;
-    changeModule({
-      ...selectedModule,
-      blocks: selectedModule.blocks.filter((b) => b.id !== selectedBlock.id),
-    });
-    setBlockId(undefined);
-    setNotice("Block deleted. Use Undo to restore it.");
+  const removeOutline = (target: Move) => {
+    const m=c.modules.find(item => item.id === target.moduleId); if (!m) return;
+    if (target.blockId) changeModule({...m, blocks:m.blocks.filter(block=>block.id !== target.blockId)});
+    else commit({...c,modules:c.modules.filter(item=>item.id!==m.id)});
+    setMoveMenu(null); setBlockId(undefined);
+    setNotice(`${target.blockId ? "Block" : "Module"} deleted. Use Undo to restore it.`);
+    requestAnimationFrame(()=>document.querySelector<HTMLElement>(".ce-outline-title")?.focus());
   };
   const save = () => {
     const next: Lesson = { ...lesson, ...coursePatch(structuredClone(c)), savedEditor: structuredClone(c), savedAt: new Date().toISOString() };
@@ -483,6 +477,19 @@ function Editor({ lesson, navigate }: { lesson: Lesson; navigate: Navigate }) {
     updateLesson(lesson.id, next); setErrors([]);
     setNotice("Draft saved on this device. Student assignments and lesson templates are unchanged.");
     return true;
+  };
+  const firstIssue = c.modules.flatMap(m=>m.blocks.filter(b=>blockIssues(b).length).map(b=>({module:m,block:b})))[0];
+  const goToIssue = () => {
+    const section=firstIssue ? document.querySelector<HTMLElement>(`[data-editor-block="${firstIssue.block.id}"]`) : document.querySelector<HTMLElement>(".ce-lesson-heading");
+    recoveryFocus.current=section?.querySelector<HTMLElement>(firstIssue?.block.format === "Quiz" ? '[data-block-content] select[aria-label="Correct quiz answer"]' : "input,textarea") || null;
+    keyboard.hide(); setModal(null); setMobilePanel("Canvas");
+    if(firstIssue) { setModuleId(firstIssue.module.id);setBlockId(firstIssue.block.id); }
+    requestAnimationFrame(()=>{
+      const target=firstIssue ? document.querySelector<HTMLElement>(`[data-editor-block="${firstIssue.block.id}"]`) : document.querySelector<HTMLElement>(".ce-lesson-heading");
+      target?.scrollIntoView({block:"center",behavior:"instant"});
+      const fields=[...target?.querySelectorAll<HTMLElement>("[data-block-content] select, [data-block-content] input, [data-block-content] textarea, input, textarea") || []].filter(field=>field.getClientRects().length);
+      (firstIssue?.block.format === "Quiz" ? fields.find(field=>field.tagName === "SELECT") : fields[0])?.focus();
+    });
   };
   const useLesson = async () => {
     if (processing.current) return;
@@ -666,6 +673,7 @@ function Editor({ lesson, navigate }: { lesson: Lesson; navigate: Navigate }) {
               }}
             />
           )}
+          <Button kind="danger" onClick={() => removeOutline(target)}>{target.blockId ? "Delete block" : "Delete module"}</Button>
         </div>
       )}
     </div>
@@ -729,7 +737,7 @@ function Editor({ lesson, navigate }: { lesson: Lesson; navigate: Navigate }) {
         </div>
       )}
       <nav className="ce-mobile-panels" aria-label="Editor areas">
-        {["Elements", "Canvas", "Properties"].map((p) => (
+        {["Elements", "Canvas"].map((p) => (
           <button
             key={p}
             aria-pressed={mobilePanel === p}
@@ -857,7 +865,7 @@ function Editor({ lesson, navigate }: { lesson: Lesson; navigate: Navigate }) {
                   {grip({ moduleId: m.id }, moduleHeading(m))}
                   <button
                     className="ce-outline-title"
-                    onClick={() => selectModule(m)}
+                    onClick={() => {selectModule(m);setMobilePanel("Canvas");requestAnimationFrame(()=>document.querySelector(`[data-editor-module="${m.id}"]`)?.scrollIntoView({block:"start",behavior:"instant"}));}}
                   >
                     <span>
                       {String(i + 1).padStart(2, "0")} · {moduleHeading(m)}
@@ -878,7 +886,7 @@ function Editor({ lesson, navigate }: { lesson: Lesson; navigate: Navigate }) {
                     {grip({ moduleId: m.id, blockId: b.id }, b.title)}
                     <button
                       className="ce-outline-title"
-                      onClick={() => selectBlock(m, b)}
+                      onClick={() => {selectBlock(m,b,true);requestAnimationFrame(()=>document.querySelector(`[data-editor-block="${b.id}"]`)?.scrollIntoView({block:"center",behavior:"instant"}));}}
                     >
                       <span>{b.title}</span>
                       <small>
@@ -918,12 +926,7 @@ function Editor({ lesson, navigate }: { lesson: Lesson; navigate: Navigate }) {
                 />
               </div>
               <div className="ce-lesson-metadata">
-                <Select
-                  label="Language"
-                  value={c.language}
-                  options={[...new Set([c.language, "French", "English", "Spanish", "German", "Italian", "Japanese"])]}
-                  onChange={(language) => commit({ ...c, language })}
-                />
+                <LanguageField mobile={mobile} value={c.language} onChange={language => commit({ ...c, language })} />
                 <Select
                   label="Level"
                   value={c.level}
@@ -947,6 +950,7 @@ function Editor({ lesson, navigate }: { lesson: Lesson; navigate: Navigate }) {
               <section
                 className={`ce-module ${selectedModule?.id === m.id ? "ce-module-selected" : ""}`}
                 key={m.id}
+                data-editor-module={m.id}
                 onDragOver={(e) => {
                   if (e.dataTransfer.types.includes("application/mimo-block"))
                     e.preventDefault();
@@ -973,7 +977,6 @@ function Editor({ lesson, navigate }: { lesson: Lesson; navigate: Navigate }) {
                     });
                     setModuleId(m.id);
                     setBlockId(b.id);
-                    setTab("Block");
                   } catch {
                     /* Ignore unrelated drops. */
                   }
@@ -1022,40 +1025,16 @@ function Editor({ lesson, navigate }: { lesson: Lesson; navigate: Navigate }) {
                       onChange={(goal) => changeModule({ ...m, goal })}
                     />
                   </div>
-                  <button
-                    className="tw-icon-button"
-                    aria-label={`Settings for ${moduleHeading(m)}`}
-                    onClick={() => {
-                      selectModule(m);
-                      if (mobile) {
-                        keyboard.hide();
-                        setMobilePanel("Properties");
-                      }
-                    }}
-                  >
-                    <Icon name="settings" size={18} />
-                  </button>
                 </div>
                 {m.blocks.map((b) => (
                   <article
                     className={`ce-canvas-block ${selectedBlock?.id === b.id ? "selected" : ""}`}
                     key={b.id}
+                    data-editor-block={b.id}
                     onFocusCapture={() => selectBlock(m, b)}
                   >
-                    <button
-                      className="ce-block-select"
-                      onClick={() => selectBlock(m, b, mobile)}
-                      aria-label={`Settings for ${b.title}`}
-                    >
-                      <span
-                        className={`ce-purpose ${b.purpose === "Teach" ? "teach" : "practice"}`}
-                      >
-                        {b.purpose}
-                      </span>
-                      <span>{b.format}</span>
-                      <Icon name="settings" size={16} />
-                    </button>
-                    <div className="ce-inline-block-content">
+                    <div className="ce-block-select"><span className={`ce-purpose ${b.purpose === "Teach" ? "teach" : "practice"}`}>{b.purpose}</span><span>{b.format}</span></div>
+                    <div className="ce-inline-block-content" data-block-content>
                       <BlockProperties inline block={b} change={(next) => changeBlock(next, m)} />
                     </div>
                   </article>
@@ -1096,20 +1075,6 @@ function Editor({ lesson, navigate }: { lesson: Lesson; navigate: Navigate }) {
             </div>
           )}
         </main>
-        <CourseProperties
-          tab={tab}
-          course={c}
-          module={selectedModule}
-          block={selectedBlock}
-          onTab={setTab}
-          changeCourse={commit}
-          changeModule={changeModule}
-          changeBlock={(next) => changeBlock(next)}
-          addModule={() => open("module")}
-          deleteModule={deleteModule}
-          addBlock={() => open("block")}
-          deleteBlock={deleteBlock}
-        />
       </div>
       <EditorActions>
         <div className="ce-footer-back">
@@ -1135,7 +1100,7 @@ function Editor({ lesson, navigate }: { lesson: Lesson; navigate: Navigate }) {
         <EditorDialog
           title={
             modal === "published"
-              ? "Applied version"
+              ? "Assigned version"
               : modal === "preview"
                 ? "Preview lesson"
                 : modal === "apply"
@@ -1146,8 +1111,9 @@ function Editor({ lesson, navigate }: { lesson: Lesson; navigate: Navigate }) {
           }
           onClose={modal === "apply" ? closeUse : () => setModal(null)}
           busy={busy}
+          footer={modal === "apply" ? <div className="ce-actions"><Button kind="secondary" disabled={busy} onClick={closeUse}>Keep editing</Button><Button disabled={busy || !assignStudent && !asTemplate} onClick={() => { void useLesson(); }}>{busy ? "Saving…" : assignStudent && asTemplate ? "Assign and save template" : assignStudent ? "Assign lesson" : asTemplate ? "Save template" : "Use lesson"}</Button></div> : undefined}
           description={modal === "apply" ? "Assign this lesson to a student, save it as a reusable template, or do both." : undefined}
-          restoreFocus={modal === "apply" ? () => useTrigger.current?.focus() : undefined}
+          restoreFocus={modal === "apply" ? () => { (recoveryFocus.current || useTrigger.current)?.focus(); recoveryFocus.current=null; } : undefined}
           wide={modal === "preview" || modal === "published"}
         >
           {modal === "published" && lesson.publishedEditor ? (
@@ -1191,13 +1157,13 @@ function Editor({ lesson, navigate }: { lesson: Lesson; navigate: Navigate }) {
           ) : (
             <div ref={useDialog} className="ce-use-lesson" aria-busy={busy}>
               <label className="ce-use-choice"><input type="checkbox" aria-label="Assign to a student" aria-describedby={`${useHelpId}-assign`} checked={assignStudent} disabled={busy} onChange={event => { setAssignStudent(event.target.checked); setUseErrors({ content: [] }); }} /><span><strong>Assign to a student</strong><small id={`${useHelpId}-assign`}>Give a student access to this version of the lesson.</small></span></label>
-              {assignStudent && <div data-use-field="student"><Select label="Student" value={recipient} error={useErrors.student} options={[{ value: "", label: "Choose a student" }, ...students.map(student => ({ value: student.id, label: `${student.name} · ${student.language} ${student.level}` }))]} onChange={value => { setRecipient(value); setUseErrors(previous => ({ ...previous, student: undefined })); }} /><p className="ce-version-notice">Future edits won’t change this student’s assigned version.</p><div className="ce-info"><strong>Lesson details</strong><p>{savedProfile.duration || "Duration not set"} · {lessonPriceLabel(savedProfile.rate, savedProfile.freeConfirmed)} per lesson</p>{lessonPublicationIssues(savedProfile, true).length > 0 && <><p>Set duration and price before assigning. Your draft and lesson templates can still be saved.</p><Button kind="secondary" onClick={() => { if (save()) navigate({ page: "profile-edit", id: lesson.id, tab: "return-to-editor" }); }}>Edit teaching profile</Button></>}</div></div>}
+              {assignStudent && <div data-use-field="student"><Select label="Student" value={recipient} error={useErrors.student} options={[{ value: "", label: "Choose a student" }, ...students.map(student => ({ value: student.id, label: `${student.name} · ${student.language} ${student.level}` }))]} onChange={value => { setRecipient(value); setUseErrors(previous => ({ ...previous, student: undefined })); }} />{useErrors.student?.includes("already assigned") && <Button kind="secondary" onClick={() => {setModal(null);useTemplate(c);}}>Create a lesson copy</Button>}<p className="ce-version-notice">Future edits won’t change this student’s assigned version.</p><div className="ce-info">{lessonPublicationIssues(savedProfile,true).length > 0 ? <><strong>Complete your lesson details to assign this lesson</strong><p>Before assigning this lesson, complete your {[!savedProfile.format && "teaching format", !savedProfile.duration && "duration", !savedProfile.rate.trim() && "price"].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " and $1") || "lesson duration and price"} in your teaching profile.</p><p>You can still save a draft or create a lesson template without these details.</p><Button kind="secondary" onClick={() => { if (save()) navigate({ page: "profile-edit", id: lesson.id, tab: "return-to-editor" }); }}>Complete lesson details</Button></> : <><strong>Lesson details</strong><p>{savedProfile.format} · {savedProfile.duration} · {lessonPriceLabel(savedProfile.rate,savedProfile.freeConfirmed)} per lesson</p></>}</div></div>}
               <label className="ce-use-choice"><input type="checkbox" aria-label="Save as a lesson template" aria-describedby={`${useHelpId}-template`} checked={asTemplate} disabled={busy} onChange={event => { setAsTemplate(event.target.checked); setUseErrors({ content: [] }); }} /><span><strong>Save as a lesson template</strong><small id={`${useHelpId}-template`}>Create a reusable copy for future lessons.</small></span></label>
               {asTemplate && <div data-use-field="template"><TextField label="Template name" value={templateName} error={useErrors.templateName} onChange={value => { setTemplateName(value); setUseErrors(previous => ({ ...previous, templateName: undefined })); }} /></div>}
               {!assignStudent && !asTemplate && <p className="tw-subtle">Choose at least one option to continue.</p>}
               <p className="ce-prototype-notice">Prototype only. Assignment and template creation are simulated; no student is notified.</p>
-              {useErrors.content.length > 0 && <div className="ce-warning" role="alert" tabIndex={-1} data-use-errors>{useErrors.content.map((message, index) => <p key={index}>{message}</p>)}</div>}
-              <div className="ce-actions"><Button kind="secondary" disabled={busy} onClick={closeUse}>Keep editing</Button><Button disabled={busy || !assignStudent && !asTemplate} onClick={() => { void useLesson(); }}>{busy ? "Saving…" : assignStudent && asTemplate ? "Assign and save template" : assignStudent ? "Assign lesson" : asTemplate ? "Save template" : "Use lesson"}</Button></div>
+              {useErrors.content.length > 0 && <div className="ce-warning" role="alert" tabIndex={-1} data-use-errors>{useErrors.content.map((message, index) => <p key={index}>{message}</p>)}<Button kind="secondary" onClick={goToIssue}>{firstIssue ? `Go to ${firstIssue.block.format.toLowerCase()}` : "Review lesson"}</Button></div>}
+
             </div>
           )}
         </EditorDialog>

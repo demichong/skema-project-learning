@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 for (const presentation of ["web", "mobile"] as const) {
   test(`${presentation} learner setup preserves confidence, free-text challenges, multiple goals and formats`, async ({ page }) => {
     test.setTimeout(60_000);
-    await page.goto(`/?view=${presentation}`);
+    await page.goto(`/?setup=learner&view=${presentation}`);
 
     const current = () => presentation === "web"
       ? page.getByTestId("web-onboarding-current")
@@ -22,10 +22,8 @@ for (const presentation of ["web", "mobile"] as const) {
     };
     const choice = (name: string) => current().getByRole("button", { name, exact: true });
 
-    await action("Get started").click();
-    await expectStep("role");
-    await current().getByRole("button", { name: /I want to learn/ }).click();
-    await proceed("account");
+    await action("Find a teacher").click();
+    await expectStep("account");
     await current().getByRole("button", { name: "Continue with Google", exact: true }).click();
     await expectStep("google-connect");
     await action("Continue with sample account").click();

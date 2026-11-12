@@ -97,7 +97,7 @@ function Empty({ title, description }: { title: string; description: string }) {
   );
 }
 function StudentsPage({ navigate }: { navigate: Navigate }) {
-  const { sessions, profile, feedbackShared, lessons } = useWorkspace();
+  const { sessions, profile, feedbackShared, lessons, isNewTeacher } = useWorkspace();
   const nextSession = sessions
     .filter((s) => s.status === "Confirmed" && s.date >= "2026-10-10")
     .sort((a, b) =>
@@ -116,9 +116,10 @@ function StudentsPage({ navigate }: { navigate: Navigate }) {
   return (
     <>
       <PageHeading
-        title={`Welcome back, ${profile.name}!`}
+        title={`${isNewTeacher ? "Welcome" : "Welcome back"}, ${profile.name}!`}
         description="A good conversation starts with a little preparation."
       />
+      {isNewTeacher && <Panel><h2>Start with your availability</h2><p>Choose when you’re available to teach. The students and sessions below are fictional examples to help you explore.</p><Button onClick={() => navigate({ page: "availability" })}>Set availability</Button></Panel>}
       <div className="tw-students-dashboard">
         <div className="tw-dashboard-main">
           <SectionTitle>Your next session</SectionTitle>
@@ -1276,7 +1277,7 @@ function SharePage({ id, navigate }: { id?: string; navigate: Navigate }) {
           Only the lesson activities are shared. Your private teaching notes
           stay private.
         </p>
-        {lessonPublicationIssues(savedProfile, true).length > 0 && <div className="tw-callout"><p>Set your lesson duration and price before publishing a lesson.</p><Button kind="secondary" onClick={() => navigate({ page: "profile-edit", id: l.id, tab: "return-to-editor" })}>Edit teaching profile</Button></div>}
+        {lessonPublicationIssues(savedProfile, true).length > 0 && <div className="tw-callout"><p>Set your lesson duration and price before assigning a lesson.</p><Button kind="secondary" onClick={() => navigate({ page: "profile-edit", id: l.id, tab: "return-to-editor" })}>Edit teaching profile</Button></div>}
         <div className="tw-actions">
           <Button
             disabled={l.status === "Draft" || l.status === "Shared" || !lessonSettingsReady(savedProfile)}
@@ -2173,7 +2174,7 @@ function ProfilePage({
             {!lessonSettingsReady(p) && (
               <p className="tw-subtle">
                 Duration or price is not set. You can prepare lessons now and
-                complete these details before publishing a lesson.
+                complete these details before assigning a lesson.
               </p>
             )}
           </>
@@ -2264,7 +2265,7 @@ function ProfileEditPage({
       />
       {returnLessonId && (
         <div className="tw-callout">
-          <p>Your lesson draft is saved. Set duration and price, then save your profile to return to the editor.</p>
+          <p>Your lesson draft is saved. Set the missing teaching format, duration or price, then save your profile to return to the editor.</p>
           <Button kind="secondary" onClick={() => navigate({ page: "editor", id: returnLessonId })}>
             Return to lesson
           </Button>
@@ -2316,8 +2317,8 @@ function ProfileEditPage({
               onChange={(approach) => update({ approach })}
               multiline
             />
-            <TextField label="Language teaching experience" multiline value={p.experience || ""} onChange={experience => update({ experience })} />
-            <p className="tw-subtle">Describe your teaching background, the learners you’ve worked with, and your approach.</p>
+            <TextField label="Language teaching experience (optional)" multiline value={p.experience || ""} onChange={experience => update({ experience })} />
+            <p className="tw-subtle">Tell learners about your teaching or tutoring background and who you’ve helped.</p>
             <Select
               label="Meeting format"
               value={p.format}
@@ -2358,7 +2359,7 @@ function ProfileEditPage({
               />
             )}
             <p className="tw-subtle">
-              Required before publishing a lesson. You can save your profile with
+              Required before assigning a lesson. You can save your profile with
               these fields blank. Enter 0 and confirm to offer free lessons.
             </p>
             <Button disabled={!valid} onClick={() => setPreview(true)}>

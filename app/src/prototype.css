@@ -169,3 +169,11 @@
 .verification-info { display: grid; gap: 20px; }
 .verification-info-item { padding: 0; background: none; border: 0; box-shadow: none; }
 .verification-info-item p { font-size: 14px; line-height: 1.5; margin: 6px 0 0; }
+
+.setup-defer { display:inline-flex; align-items:center; gap:7px; width:fit-content; min-height:36px; padding:6px 10px; border:1px solid transparent; border-radius:8px; }
+.setup-defer[aria-pressed="true"] { background:#f0eaff; border-color:#cfc0ed; color:#5b3c91; font-weight:700; }
+.setup-defer svg { width:16px; height:16px; }
+.teacher-theme .setup-defer[aria-pressed="true"] { background:#fff2df; border-color:#e9bd7e; color:#805119; }
+.setup-entry-link { display:flex; align-items:center; justify-content:center; text-decoration:none; }
+.setup-entry-description { max-width:460px; font-size:16px; line-height:1.5; }
+.setup-welcome .welcome .setup-entry-description { font-size:15px; }
